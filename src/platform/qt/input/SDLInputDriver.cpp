@@ -50,6 +50,7 @@ SDLInputDriver::SDLInputDriver(InputController* controller, QObject* parent)
 	QWriteLocker locker(&s_eventsRwLock);
 	if (s_sdlInited == 0) {
 		mSDLInitEvents(&s_sdlEvents);
+		SDL_SetEventFilter(&SDLInputDriver::eventFilter, nullptr);
 	}
 	++s_sdlInited;
 	m_sdlPlayer.bindings = m_controller->map();
@@ -88,7 +89,7 @@ void SDLInputDriver::setPlayerId(int id) {
 
 bool SDLInputDriver::supportsPolling() const {
 	// XXX: SDL_PumpEvents can cause the runloop to re-enter, at least on Windows
-	// So to avoic re-entering the SDL polling in the meantime, we have to reject
+	// So to avoid re-entering the SDL polling in the meantime, we have to reject
 	// polling while locked.
 	if (!s_eventsRwLock.tryLockForRead(0)) {
 		return false;
@@ -273,6 +274,15 @@ void SDLInputDriver::setGyroSensitivity(float sensitivity) {
 	if (m_playerAttached) {
 		m_sdlPlayer.rotation.gyroSensitivity = sensitivity;
 	}
+}
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+bool SDLInputDriver::eventFilter(void*, SDL_Event* event)
+#else
+int SDLInputDriver::eventFilter(void*, SDL_Event* event)
+#endif
+{
+	return event->type == SDL_JOYDEVICEADDED || event->type == SDL_JOYDEVICEREMOVED;
 }
 
 SDLGamepad::SDLGamepad(SDLInputDriver* driver, int index, QObject* parent)

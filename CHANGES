@@ -19,16 +19,19 @@ Features:
  - Initial support for bootleg GBA multicarts
  - Debugger: Add range watchpoints
  - Debugger: Add enabling/disabling for breakpoints and watchpoints
+ - Debugger: Show SPSR register and PSR mode fields
  - "Headless" frontend for running tests, automation, etc.
 Emulation fixes:
  - ARM: Add framework for coprocessor support
  - ARM: cmn/cmp/teq/tst pc shouldn't flush the pipeline
  - ARM: Remove erroneous SMLAL(S) decodings (fixes mgba.io/i/3544)
  - ARM: Fix LDRT/STRT register-index addressing (fixes mgba.io/i/3586)
+ - ARM: Fix CMN/CMP/TEQ/TST operation on PC in modes with SPSR
  - GB MBC: Fix MBC3 SRAM enable writes other than 0 and A
  - GB Memory: Initialize HRAM when skipping BIOS in GBC mode (fixes mgba.io/i/3420)
  - GB Memory: Fix initial WRAM pattern when skipping BIOS in GBC mode (fixes mgba.io/i/2704)
  - GB Serialize: Add missing Pocket Cam state to savestates
+ - GB Timer: Fix loading TIMA period from savestates
  - GB Video: Implement DMG-style sprite ordering
  - GB Video: Fix window enable edge case (fixes mgba.io/i/2640)
  - GBA: Unhandled bkpt should be treated as an undefined exception
@@ -36,6 +39,7 @@ Emulation fixes:
  - GBA DMA: DMA addresses should be masked to "wrap" around the address space
  - GBA DMA: Fix invalid DMA latching behavior (fixes mgba.io/i/2105)
  - GBA DMA: Fix DMA count latching behavior (fixes mgba.io/i/3619)
+ - GBA DMA: Fix loading audio DMA mid-execution (fixes mgba.io/i/3934)
  - GBA Serialize: Fix some minor save state edge cases
  - GBA Video: Disable BG target 1 blending when OBJ blending (fixes mgba.io/i/2722)
  - GBA Video: Improve emulation of window start/end conditions (fixes mgba.io/i/1945)
@@ -47,6 +51,7 @@ Emulation fixes:
  - GBA Video: Properly clear VRAM on reset (fixes mgba.io/i/3690)
 Other fixes:
  - 3DS: Don't detach autosave thread (fixes mgba.io/i/3561)
+ - CMake: Fix minizip unztell64 detection outside default library paths
  - Core: Fix inconsistencies with setting game-specific overrides (fixes mgba.io/i/2963)
  - Core: Don't leave initial empty state in rewind queue
  - Debugger: Fix writing to specific segment in command-line debugger
@@ -67,9 +72,13 @@ Other fixes:
  - Qt: Fix updating AppImage on Linux (fixes mgba.io/i/3742)
  - Qt: Fix fast forward toggling showing as still on after loading new game
  - Qt: Fix audio channel/video layer menus not being cleared on unload
+ - Qt: Add fallback audio processor if init fails (fixes mgba.io/i/280)
+ - Qt: Ensure SDL event queue doesn't fill up (fixes mgba.io/i/3945)
+ - Scripting: Unset old callbacks when detaching emulator core
  - SDL: Use SDL_PumpEvents to ensure hotplug events are caught (fixes mgba.io/i/3406)
  - SDL: Fix controllers getting duplicated
  - SM83: Decode I/O-relative loads as ldh instead of ld (fixes mgba.io/i/3744)
+ - Windows: Bundle scripts with installer version
 Misc:
  - 3DS: Change title ID to avoid conflict with commercial title (fixes mgba.io/i/3023)
  - Core: Handle relative paths for saves, screenshots, etc consistently (fixes mgba.io/i/2826)
@@ -122,6 +131,7 @@ Misc:
  - Qt: Put fullscreen information in report view
  - Qt: Add "clear console" menu item for the scripting view
  - Qt: Replace save warning with a copy dialog (closes mgba.io/i/3637)
+ - Qt: Add "continue" button to debugger console
  - Res: Port hq2x and OmniScale shaders from SameBoy
  - Res: Port NSO-gba-colors shader (closes mgba.io/i/2834)
  - Res: Update gba-colors shader (closes mgba.io/i/2976)
@@ -129,6 +139,7 @@ Misc:
  - Res: Port MMPX shader
  - Scripting: Add `callbacks:oneshot` for single-call callbacks
  - SDL: Differentiate controllers based on serial number (fixes mgba.io/i/880)
+ - VFS: Fix loading 7-Zip files with Unicode filenames on Windows (fixes mbga.io/i/3823)
 
 0.10.5: (2025-03-08)
 Other fixes:

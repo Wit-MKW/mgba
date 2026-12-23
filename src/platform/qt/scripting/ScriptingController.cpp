@@ -356,6 +356,13 @@ void ScriptingController::init() {
 	mScriptContextAttachStdlib(&m_scriptContext);
 	mScriptContextAttachCanvas(&m_scriptContext);
 	mScriptContextAttachImage(&m_scriptContext);
+#ifdef USE_FREETYPE
+	QFile defaultFont(":/font.ttf");
+	if (defaultFont.open(QIODevice::ReadOnly)) {
+		QByteArray defaultFontData = defaultFont.readAll();
+		mScriptContextSetDefaultFont(&m_scriptContext, defaultFontData.constData(), defaultFontData.size(), 5.75);
+	}
+#endif
 	mScriptContextAttachInput(&m_scriptContext);
 	mScriptContextAttachSocket(&m_scriptContext);
 #ifdef USE_JSON_C
@@ -432,7 +439,7 @@ uint32_t ScriptingController::qtToScriptingKey(const QKeyEvent* event) {
 		{Qt::Key_Right, mSCRIPT_KEY_RIGHT},
 		{Qt::Key_Down, mSCRIPT_KEY_DOWN},
 		{Qt::Key_PageUp, mSCRIPT_KEY_PAGE_UP},
-		{Qt::Key_PageDown, mSCRIPT_KEY_DOWN},
+		{Qt::Key_PageDown, mSCRIPT_KEY_PAGE_DOWN},
 		{Qt::Key_Shift, mSCRIPT_KEY_SHIFT},
 		{Qt::Key_Control, mSCRIPT_KEY_CONTROL},
 		{Qt::Key_Meta, mSCRIPT_KEY_SUPER},
