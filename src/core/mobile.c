@@ -155,7 +155,8 @@ static int sock_send(void* user, unsigned conn, const void* data, unsigned size,
 	} else if (!SOCKET_FAILED(r)) {
 		// Don't try to send to a closed socket
 		ssize_t res = SocketPeek(fd);
-		if (res == 0 || (SOCKET_RESERROR(res) && !SocketWouldBlock())) {
+		if ((res == 0 && mobile->socket[conn].socktype != MOBILE_SOCKTYPE_UDP)
+			|| (SOCKET_RESERROR(res) && !SocketWouldBlock())) {
 			return -1;
 		}
 	}
