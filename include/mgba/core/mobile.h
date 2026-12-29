@@ -16,6 +16,7 @@ struct MobileAdapterGB {
 	struct {
 		Socket fd;
 		enum mobile_socktype socktype;
+		bool connecting;
 	} socket[MOBILE_MAX_CONNECTIONS];
 	int serial;
 	char number[2][MOBILE_MAX_NUMBER_SIZE + 1];

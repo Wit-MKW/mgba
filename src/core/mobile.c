@@ -68,30 +68,57 @@ static int sock_connect(void* user, unsigned conn, const struct mobile_addr* add
 
 	Socket fd = mobile->socket[conn].fd;
 
-	struct Address connaddr;
-	int connport;
-	if (addr->type == MOBILE_ADDRTYPE_IPV6) {
-		const struct mobile_addr6* addr6 = (struct mobile_addr6*) addr;
-		connaddr.version = IPV6;
-		memcpy(&connaddr.ipv6, addr6->host, MOBILE_HOSTLEN_IPV6);
-		connport = addr6->port;
-	} else {
-		const struct mobile_addr4* addr4 = (struct mobile_addr4*) addr;
-		connaddr.version = IPV4;
-		connaddr.ipv4 = ntohl(*(uint32_t*) &addr4->host);
-		connport = addr4->port;
-	}
+	if (!mobile->socket[conn].connecting) {
+		struct Address connaddr;
+		int connport;
+		if (addr->type == MOBILE_ADDRTYPE_IPV6) {
+			const struct mobile_addr6* addr6 = (struct mobile_addr6*) addr;
+			connaddr.version = IPV6;
+			memcpy(&connaddr.ipv6, addr6->host, MOBILE_HOSTLEN_IPV6);
+			connport = addr6->port;
+		} else {
+			const struct mobile_addr4* addr4 = (struct mobile_addr4*) addr;
+			connaddr.version = IPV4;
+			connaddr.ipv4 = ntohl(*(uint32_t*) &addr4->host);
+			connport = addr4->port;
+		}
 
-	// Two slightly uncommon assumptions are being made about SocketConnect:
-	// (these are true under any *strict* implementation of BSD sockets)
-	// - It works on a socket that has been obtained through SocketOpenTCP/UDP()
-	// - It doesn't block when SocketSetBlocking() has been used
-	int rc = SocketConnect(fd, connport, &connaddr);
-	if (!rc || SocketIsConnected()) {
+		// Two slightly uncommon assumptions are being made about SocketConnect:
+		// (these are true under any *strict* implementation of BSD sockets)
+		// - It works on a socket that has been obtained through SocketOpenTCP/UDP()
+		// - It doesn't block when SocketSetBlocking() has been used
+		int rc = SocketConnect(fd, connport, &connaddr);
+		if (!rc || SocketIsConnected()) {
+			return 1;
+		}
+		mobile->socket[conn].connecting = true;
+
+		return SocketIsConnecting() ? 0 : -1;
+	} else {
+		// From connect(2): "It is possible to select(2) for
+		// completion by selecting the socket for writing."
+		Socket w = fd;
+		Socket e = fd;
+		if (SocketPoll(1, NULL, &w, &e, 0) <= 0) {
+			return 0;
+		}
+		mobile->socket[conn].connecting = false;
+
+		// If there's an error on the socket at this point, it's probably a connection failure
+		if (!SOCKET_FAILED(e)) {
+			return -1;
+		}
+
+		// On macOS, a connect operation on a non-blocking socket may claim
+		// to have succeeded even if the connection was refused, and an error
+		// will only occur on a recv (ECONNREFUSED) or send (EPIPE) operation.
+		ssize_t res = SocketPeek(fd);
+		if (res == 0 || (SOCKET_RESERROR(res) && !SocketWouldBlock())) {
+			return -1;
+		}
+
 		return 1;
 	}
-
-	return SocketIsConnecting() ? 0 : -1;
 }
 
 static bool sock_listen(void* user, unsigned conn) {
@@ -116,6 +143,26 @@ static bool sock_accept(void* user, unsigned conn) {
 static int sock_send(void* user, unsigned conn, const void* data, unsigned size, const struct mobile_addr* addr) {
 	struct MobileAdapterGB* mobile = user;
 
+	Socket fd = mobile->socket[conn].fd;
+
+	Socket r = fd;
+	Socket w = fd;
+	Socket e = fd;
+	if (SocketPoll(1, &r, &w, &e, 0) <= 0) {
+		return 0;
+	} else if (!SOCKET_FAILED(e)) {
+		return -1;
+	} else if (!SOCKET_FAILED(r)) {
+		// Don't try to send to a closed socket
+		ssize_t res = SocketPeek(fd);
+		if (res == 0 || (SOCKET_RESERROR(res) && !SocketWouldBlock())) {
+			return -1;
+		}
+	}
+	if (SOCKET_FAILED(w)) {
+		return 0;
+	}
+
 	struct Address sendaddr;
 	int destport = 0;
 	struct Address* destaddr = NULL;
@@ -136,22 +183,26 @@ static int sock_send(void* user, unsigned conn, const void* data, unsigned size,
 		}
 	}
 
-	ssize_t res = SocketSendTo(mobile->socket[conn].fd, data, size, destport, destaddr);
+	ssize_t res = SocketSendTo(fd, data, size, destport, destaddr);
 	return !SOCKET_RESERROR(res) ? res : -1;
 }
 
 static int sock_recv(void* user, unsigned conn, void* data, unsigned size, struct mobile_addr* addr) {
 	struct MobileAdapterGB* mobile = user;
 
-	Socket r = mobile->socket[conn].fd;
-	Socket e = mobile->socket[conn].fd;
+	Socket fd = mobile->socket[conn].fd;
+
+	Socket r = fd;
+	Socket e = fd;
 	if (SocketPoll(1, &r, NULL, &e, 0) <= 0) {
 		return 0;
+	} else if (!SOCKET_FAILED(e)) {
+		return -1;
 	}
 
 	struct Address srcaddr;
 	int srcport;
-	ssize_t res = SocketRecvFrom(mobile->socket[conn].fd, data, size, &srcport, &srcaddr);
+	ssize_t res = SocketRecvFrom(fd, data, size, &srcport, &srcaddr);
 	if (SOCKET_RESERROR(res)) {
 		return SocketWouldBlock() ? 0 : -1;
 	}

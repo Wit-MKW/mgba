@@ -235,6 +235,15 @@ static inline ssize_t SocketRecvFrom(Socket socket, void* buffer, size_t size, i
 	}
 }
 
+static inline ssize_t SocketPeek(Socket socket) {
+	char buffer;
+#if defined(GEKKO)
+	return net_recv(socket, &buffer, 1, MSG_PEEK);
+#else
+	return recv(socket, &buffer, 1, MSG_PEEK);
+#endif
+}
+
 static inline int SocketClose(Socket socket) {
 #ifdef _WIN32
 	return closesocket(socket) == 0;
@@ -543,9 +552,9 @@ static inline int SocketPoll(size_t nSockets, Socket* reads, Socket* writes, Soc
 	tv.tv_sec = timeoutMillis / 1000;
 	tv.tv_usec = (timeoutMillis % 1000) * 1000;
 #ifdef GEKKO
-	int result = net_select(maxFd, &rset, &wset, &eset, timeoutMillis < 0 ? 0 : &tv);
+	int result = net_select(maxFd + 1, &rset, &wset, &eset, timeoutMillis < 0 ? 0 : &tv);
 #else
-	int result = select(maxFd, &rset, &wset, &eset, timeoutMillis < 0 ? 0 : &tv);
+	int result = select(maxFd + 1, &rset, &wset, &eset, timeoutMillis < 0 ? 0 : &tv);
 #endif
 	size_t r = 0;
 	size_t w = 0;
